@@ -1,0 +1,84 @@
+name: Build and deploy React app to Azure Web App - bescom-transfer-ui
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js version
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18.x'
+
+      - name: Create .env.production
+        working-directory: ./frontend
+        run: |
+          echo "REACT_APP_API_URL=https://bescom-transfer-api.azurewebsites.net/api" > .env.production
+
+      - name: npm install and build
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Create static server
+        working-directory: ./frontend
+        run: |
+          cat > server.js << 'EOF'
+          const express = require('express');
+          const path = require('path');
+          const app = express();
+          const PORT = process.env.PORT || 3000;
+          app.use(express.static(path.join(__dirname, 'build')));
+          app.get('*', (req, res) => {
+            res.sendFile(path.join(__dirname, 'build', 'index.html'));
+          });
+          app.listen(PORT, () => console.log(`Frontend server on port ${PORT}`));
+          EOF
+
+          # Update package.json start script
+          npm pkg set scripts.start="node server.js"
+          npm install express
+
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: react-app
+          path: ./frontend
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: react-app
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_FRONTEND }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_FRONTEND }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_FRONTEND }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'bescom-transfer-ui'
+          slot-name: 'Production'
+          package: .
