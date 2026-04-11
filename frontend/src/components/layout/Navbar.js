@@ -25,7 +25,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  //const [mobileOpen, setMobileOpen] = useState(false);
 
   const links = navLinks[user?.role] || [];
 

@@ -18,6 +18,7 @@ export default function VacanciesView() {
     vacancyAPI.getAll(filters).then(r => setVacancies(r.data.vacancies||[])).finally(()=>setLoading(false));
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [filters]);
 
   const totalVac    = vacancies.reduce((s,v) => s + v.totalVacancies, 0);
