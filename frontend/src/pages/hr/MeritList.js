@@ -29,7 +29,6 @@ export default function MeritList() {
     finally { setLoading(false); }
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadMerit(selectedCycle); }, [selectedCycle, filters]);
 
   const generateMerit = async () => {
@@ -55,6 +54,7 @@ export default function MeritList() {
     finally { setProcessing(false); }
   };
 
+  const cycle = cycles.find(c => c._id === selectedCycle);
 
   return (
     <div>

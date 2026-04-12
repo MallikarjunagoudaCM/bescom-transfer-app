@@ -8,7 +8,7 @@ const STATUS_ORDER = ['vacancy_collection','application_open','application_close
 const STATUS_NEXT  = { vacancy_collection:'application_open', application_open:'application_closed', application_closed:'merit_generated', merit_generated:'approval_in_progress', approval_in_progress:'completed' };
 
 export default function CycleManager() {
-  //const navigate = useNavigate();
+  const navigate = useNavigate();
   const [cycles, setCycles]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);

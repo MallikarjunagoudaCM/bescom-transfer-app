@@ -73,3 +73,10 @@ export const masterAPI = {
 };
 
 export default api;
+
+// Cycle APIs
+export const cycleAPI = {
+  getActive:    () => api.get('/transfer/active-cycle'),
+  getOpenCycles:() => api.get('/transfer/open-cycles'),
+  getAll:       () => api.get('/hr/cycles')
+};

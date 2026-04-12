@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { transferAPI, hrAPI } from '../../services/api';
+import { transferAPI, cycleAPI } from '../../services/api';
 import { getZones, getCircles, getDivisions, getSubDivisions, getSections } from '../../utils/hierarchy';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -57,8 +57,8 @@ export default function ApplyTransfer() {
   const [pageLoading, setPageLoading] = useState(true);
 
   useEffect(() => {
-    hrAPI.getCycles().then(res => {
-      const open = (res.data.cycles || []).filter(c => c.status === 'application_open');
+    cycleAPI.getOpenCycles().then(res => {
+      const open = res.data.cycles || [];
       setCycles(open);
       if (open.length === 1) setSelectedCycle(open[0]._id);
     }).finally(() => setPageLoading(false));
