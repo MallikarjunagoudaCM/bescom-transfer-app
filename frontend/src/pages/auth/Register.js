@@ -19,6 +19,37 @@ const lbl = {
   color:'#5F5E5A', marginBottom:'5px',
 };
 
+// ✅ MOVED OUTSIDE — F and S are now stable components
+const F = ({ label, name, type, required, value, onChange }) => (
+  <div style={{ marginBottom:'14px' }}>
+    <label style={lbl}>{label}{required && <span style={{ color:'#A32D2D' }}> *</span>}</label>
+    <input
+      type={type || 'text'}
+      name={name}
+      value={value}
+      onChange={onChange}
+      required={required}
+      style={inp}
+    />
+  </div>
+);
+
+const S = ({ label, name, options, required, value, onChange }) => (
+  <div style={{ marginBottom:'14px' }}>
+    <label style={lbl}>{label}{required && <span style={{ color:'#A32D2D' }}> *</span>}</label>
+    <select
+      name={name}
+      value={value}
+      onChange={onChange}
+      required={required}
+      style={{ ...inp, background:'#fff' }}
+    >
+      <option value="">— Select —</option>
+      {options.map(o => <option key={o} value={o}>{o}</option>)}
+    </select>
+  </div>
+);
+
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -32,13 +63,11 @@ export default function Register() {
     zone:'', circle:'', division:'', subDivision:'', section:'', postingSince:''
   });
 
-  // useCallback keeps this reference stable across renders
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
     setForm(prev => ({ ...prev, [name]: value }));
   }, []);
 
-  // Cascade helpers — also stable
   const handleGroupChange = useCallback((e) => {
     setForm(prev => ({ ...prev, group: e.target.value, designation: '' }));
   }, []);
@@ -78,36 +107,6 @@ export default function Register() {
     } finally { setLoading(false); }
   };
 
-  const F = ({ label, name, type, required }) => (
-    <div style={{ marginBottom:'14px' }}>
-      <label style={lbl}>{label}{required && <span style={{ color:'#A32D2D' }}> *</span>}</label>
-      <input
-        type={type || 'text'}
-        name={name}
-        value={form[name]}
-        onChange={handleChange}
-        required={required}
-        style={inp}
-      />
-    </div>
-  );
-
-  const S = ({ label, name, options, required, onChange: customOnChange }) => (
-    <div style={{ marginBottom:'14px' }}>
-      <label style={lbl}>{label}{required && <span style={{ color:'#A32D2D' }}> *</span>}</label>
-      <select
-        name={name}
-        value={form[name]}
-        onChange={customOnChange || handleChange}
-        required={required}
-        style={{ ...inp, background:'#fff' }}
-      >
-        <option value="">— Select —</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  );
-
   return (
     <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#534AB7 0%,#3C3489 100%)', display:'flex', alignItems:'center', justifyContent:'center', padding:'20px' }}>
       <div style={{ background:'#fff', borderRadius:'16px', padding:'36px', width:'100%', maxWidth:'540px', boxShadow:'0 20px 60px rgba(0,0,0,0.15)' }}>
@@ -128,19 +127,19 @@ export default function Register() {
           {step === 1 && (
             <>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0 14px' }}>
-                <F label="Employee ID"            name="employeeId"    required />
-                <F label="Full Name"              name="name"          required />
-                <F label="Email Address"          name="email"  type="email"  required />
-                <F label="Phone Number"           name="phone"  type="tel"    required />
-                <F label="Date of Birth"          name="dateOfBirth" type="date" required />
-                <F label="Date of Joining BESCOM" name="joiningDate" type="date" required />
+                <F label="Employee ID"            name="employeeId"    required value={form.employeeId}    onChange={handleChange} />
+                <F label="Full Name"              name="name"          required value={form.name}          onChange={handleChange} />
+                <F label="Email Address"          name="email"  type="email"  required value={form.email}  onChange={handleChange} />
+                <F label="Phone Number"           name="phone"  type="tel"    required value={form.phone}  onChange={handleChange} />
+                <F label="Date of Birth"          name="dateOfBirth" type="date" required value={form.dateOfBirth} onChange={handleChange} />
+                <F label="Date of Joining BESCOM" name="joiningDate" type="date" required value={form.joiningDate} onChange={handleChange} />
               </div>
-              <S label="Employee Group" name="group" required options={['C','D']} onChange={handleGroupChange} />
-              <S label="Designation"   name="designation" required
+              <S label="Employee Group" name="group" required options={['C','D']} value={form.group} onChange={handleGroupChange} />
+              <S label="Designation"   name="designation" required value={form.designation} onChange={handleChange}
                 options={form.group === 'C' ? DESIGNATIONS_C : DESIGNATIONS_D} />
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0 14px' }}>
-                <F label="Password"         name="password"        type="password" required />
-                <F label="Confirm Password" name="confirmPassword"  type="password" required />
+                <F label="Password"         name="password"        type="password" required value={form.password}        onChange={handleChange} />
+                <F label="Confirm Password" name="confirmPassword"  type="password" required value={form.confirmPassword} onChange={handleChange} />
               </div>
             </>
           )}
@@ -150,12 +149,12 @@ export default function Register() {
               <div style={{ background:'#E6F1FB', borderRadius:'8px', padding:'10px 14px', marginBottom:'16px', fontSize:'13px', color:'#0C447C' }}>
                 Select your <strong>current posting</strong> location from the hierarchy below.
               </div>
-              <S label="Zone"         name="zone"        required options={getZones()}                                                     onChange={handleZone} />
-              <S label="Circle"       name="circle"      required options={getCircles(form.zone)}                                          onChange={handleCircle} />
-              <S label="Division"     name="division"    required options={getDivisions(form.zone, form.circle)}                           onChange={handleDivision} />
-              <S label="Sub-Division" name="subDivision"          options={getSubDivisions(form.zone, form.circle, form.division)}         onChange={handleSubDiv} />
-              <S label="Section"      name="section"              options={getSections(form.zone, form.circle, form.division, form.subDivision)} />
-              <F label="Posting Since" name="postingSince" type="date" required />
+              <S label="Zone"         name="zone"        required options={getZones()}                                                               value={form.zone}        onChange={handleZone} />
+              <S label="Circle"       name="circle"      required options={getCircles(form.zone)}                                                    value={form.circle}      onChange={handleCircle} />
+              <S label="Division"     name="division"    required options={getDivisions(form.zone, form.circle)}                                      value={form.division}    onChange={handleDivision} />
+              <S label="Sub-Division" name="subDivision"          options={getSubDivisions(form.zone, form.circle, form.division)}                    value={form.subDivision} onChange={handleSubDiv} />
+              <S label="Section"      name="section"              options={getSections(form.zone, form.circle, form.division, form.subDivision)}       value={form.section}     onChange={handleChange} />
+              <F label="Posting Since" name="postingSince" type="date" required value={form.postingSince} onChange={handleChange} />
             </>
           )}
 
