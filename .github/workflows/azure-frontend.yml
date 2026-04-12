@@ -23,7 +23,7 @@ jobs:
       - name: Create .env.production
         working-directory: ./frontend
         run: |
-          echo "REACT_APP_API_URL=https://bescom-transfer-api.azurewebsites.net/api" > .env.production
+          echo "REACT_APP_API_URL=https://bescom-transfer-api-gdbza3dbd3eag6cp.centralus-01.azurewebsites.net/api" > .env.production
 
       - name: npm install and build
         working-directory: ./frontend

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { transferAPI, cycleAPI } from '../../services/api';
 import { getZones, getCircles, getDivisions, getSubDivisions, getSections } from '../../utils/hierarchy';
@@ -6,27 +6,14 @@ import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { format, differenceInYears, differenceInMonths } from 'date-fns';
 
+const sel = { width:'100%', padding:'8px 10px', border:'1.5px solid #D3D1C7', borderRadius:'7px', fontSize:'13px', background:'#fff', boxSizing:'border-box', color:'#2c2c2a', outline:'none' };
+const lbl = { display:'block', fontSize:'12px', fontWeight:'500', color:'#5F5E5A', marginBottom:'4px' };
+
 const emptyPref = { zone:'', circle:'', division:'', subDivision:'', section:'' };
 
-function PrioritySlot({ num, pref, onChange, onRemove, canRemove }) {
-  const set = (k, v) => {
-    const updated = { ...pref, [k]: v };
-    if (k === 'zone')        { updated.circle=''; updated.division=''; updated.subDivision=''; updated.section=''; }
-    if (k === 'circle')      { updated.division=''; updated.subDivision=''; updated.section=''; }
-    if (k === 'division')    { updated.subDivision=''; updated.section=''; }
-    if (k === 'subDivision') { updated.section=''; }
-    onChange(updated);
-  };
-  const Sel = ({ label, field, options }) => (
-    <div>
-      <label style={{ display:'block', fontSize:'12px', fontWeight:'500', color:'#5F5E5A', marginBottom:'4px' }}>{label}</label>
-      <select value={pref[field]} onChange={e => set(field, e.target.value)}
-        style={{ width:'100%', padding:'8px 10px', border:'1.5px solid #D3D1C7', borderRadius:'7px', fontSize:'13px', background:'#fff', outline:'none', boxSizing:'border-box' }}>
-        <option value="">— Select —</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  );
+// Defined outside — stable reference
+function PrioritySlot({ num, pref, onUpdate, onRemove, canRemove }) {
+  // All handlers defined in parent and passed as stable props
   return (
     <div style={{ border:'1.5px solid #D3D1C7', borderRadius:'12px', padding:'16px', marginBottom:'14px', background:'#fafaf8' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'14px' }}>
@@ -37,11 +24,41 @@ function PrioritySlot({ num, pref, onChange, onRemove, canRemove }) {
         {canRemove && <button type="button" onClick={onRemove} style={{ background:'none', border:'none', color:'#A32D2D', fontSize:'13px', cursor:'pointer' }}>✕ Remove</button>}
       </div>
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))', gap:'10px' }}>
-        <Sel label="Zone" field="zone" options={getZones()} />
-        <Sel label="Circle" field="circle" options={getCircles(pref.zone)} />
-        <Sel label="Division *" field="division" options={getDivisions(pref.zone, pref.circle)} />
-        <Sel label="Sub-Division" field="subDivision" options={getSubDivisions(pref.zone, pref.circle, pref.division)} />
-        <Sel label="Section" field="section" options={getSections(pref.zone, pref.circle, pref.division, pref.subDivision)} />
+        <div>
+          <label style={lbl}>Zone</label>
+          <select value={pref.zone} onChange={e => onUpdate('zone', e.target.value)} style={sel}>
+            <option value="">— Select —</option>
+            {getZones().map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Circle</label>
+          <select value={pref.circle} onChange={e => onUpdate('circle', e.target.value)} style={sel}>
+            <option value="">— Select —</option>
+            {getCircles(pref.zone).map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Division *</label>
+          <select value={pref.division} onChange={e => onUpdate('division', e.target.value)} style={sel}>
+            <option value="">— Select —</option>
+            {getDivisions(pref.zone, pref.circle).map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Sub-Division</label>
+          <select value={pref.subDivision} onChange={e => onUpdate('subDivision', e.target.value)} style={sel}>
+            <option value="">— Select —</option>
+            {getSubDivisions(pref.zone, pref.circle, pref.division).map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Section</label>
+          <select value={pref.section} onChange={e => onUpdate('section', e.target.value)} style={sel}>
+            <option value="">— Select —</option>
+            {getSections(pref.zone, pref.circle, pref.division, pref.subDivision).map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
       </div>
     </div>
   );
@@ -50,22 +67,41 @@ function PrioritySlot({ num, pref, onChange, onRemove, canRemove }) {
 export default function ApplyTransfer() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [cycles, setCycles] = useState([]);
+  const [cycles, setCycles]               = useState([]);
   const [selectedCycle, setSelectedCycle] = useState('');
-  const [preferences, setPreferences] = useState([{ ...emptyPref }]);
-  const [loading, setLoading] = useState(false);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [preferences, setPreferences]     = useState([{ ...emptyPref }]);
+  const [loading, setLoading]             = useState(false);
+  const [pageLoading, setPageLoading]     = useState(true);
 
   useEffect(() => {
-    cycleAPI.getOpenCycles().then(res => {
-      const open = res.data.cycles || [];
-      setCycles(open);
-      if (open.length === 1) setSelectedCycle(open[0]._id);
-    }).finally(() => setPageLoading(false));
+    cycleAPI.getOpenCycles()
+      .then(res => {
+        const open = res.data.cycles || [];
+        setCycles(open);
+        if (open.length === 1) setSelectedCycle(open[0]._id);
+      })
+      .finally(() => setPageLoading(false));
   }, []);
 
-  const postingSince = user?.currentPosting?.postingSince;
-  const serviceYears = postingSince ? differenceInYears(new Date(), new Date(postingSince)) : 0;
+  // Stable updater for a single preference field with cascade resets
+  const updatePrefField = useCallback((index, field, value) => {
+    setPreferences(prev => prev.map((p, i) => {
+      if (i !== index) return p;
+      const updated = { ...p, [field]: value };
+      if (field === 'zone')        { updated.circle=''; updated.division=''; updated.subDivision=''; updated.section=''; }
+      if (field === 'circle')      { updated.division=''; updated.subDivision=''; updated.section=''; }
+      if (field === 'division')    { updated.subDivision=''; updated.section=''; }
+      if (field === 'subDivision') { updated.section=''; }
+      return updated;
+    }));
+  }, []);
+
+  const removePref = useCallback((index) => {
+    setPreferences(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const postingSince  = user?.currentPosting?.postingSince;
+  const serviceYears  = postingSince ? differenceInYears(new Date(), new Date(postingSince))  : 0;
   const serviceMonths = postingSince ? differenceInMonths(new Date(), new Date(postingSince)) % 12 : 0;
   const meritIndicator = Math.min(Math.round((serviceYears / 20) * 50), 50);
 
@@ -76,8 +112,7 @@ export default function ApplyTransfer() {
     if (valid.length === 0) { toast.error('Add at least one preference with a Division selected'); return; }
     setLoading(true);
     try {
-      const payload = { cycleId: selectedCycle, preferences: valid.map((p, i) => ({ priority: i + 1, ...p })) };
-      const res = await transferAPI.apply(payload);
+      const res = await transferAPI.apply({ cycleId: selectedCycle, preferences: valid.map((p, i) => ({ priority: i+1, ...p })) });
       toast.success(`Application submitted! No: ${res.data.application.applicationNumber}`);
       navigate('/my-applications');
     } catch (err) {
@@ -90,28 +125,26 @@ export default function ApplyTransfer() {
   return (
     <div style={{ maxWidth:'760px', margin:'0 auto' }}>
       <h1 style={{ fontSize:'22px', fontWeight:'700', color:'#2c2c2a', marginBottom:'6px' }}>Apply for Transfer</h1>
-      <p style={{ color:'#888780', fontSize:'14px', marginBottom:'24px' }}>All employees may apply. Your service years will be scored in the merit list.</p>
+      <p style={{ color:'#888780', fontSize:'14px', marginBottom:'24px' }}>All employees may apply. Your service years are scored in the merit list.</p>
 
-      {/* Merit indicator */}
       <div style={{ background:'#fff', borderRadius:'12px', border:'1px solid #e8e6df', padding:'18px 20px', marginBottom:'20px' }}>
         <h3 style={{ fontSize:'14px', fontWeight:'600', color:'#2c2c2a', marginBottom:'12px' }}>Your Current Posting Details</h3>
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))', gap:'14px' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))', gap:'14px' }}>
           {[
-            ['Current Location', `${user?.currentPosting?.section || '—'}, ${user?.currentPosting?.division || '—'}`],
+            ['Current Location', `${user?.currentPosting?.section||'—'}, ${user?.currentPosting?.division||'—'}`],
             ['Service at Posting', `${serviceYears} yrs ${serviceMonths} months`],
-            ['Joining Date (BESCOM)', user?.joiningDate ? format(new Date(user.joiningDate), 'dd MMM yyyy') : '—'],
-            ['Group', `Group ${user?.group}`]
-          ].map(([l, v]) => (
+            ['Joining Date (BESCOM)', user?.joiningDate ? format(new Date(user.joiningDate),'dd MMM yyyy') : '—'],
+            ['Group', `Group ${user?.group}`],
+          ].map(([l,v]) => (
             <div key={l}>
               <p style={{ fontSize:'12px', color:'#888780', marginBottom:'3px' }}>{l}</p>
-              <p style={{ fontSize:'14px', fontWeight:'500', color:'#2c2c2a' }}>{v}</p>
+              <p style={{ fontSize:'14px', fontWeight:'500', color:'#2c2c2a', margin:0 }}>{v}</p>
             </div>
           ))}
         </div>
         <div style={{ marginTop:'14px', background:'#E6F1FB', borderRadius:'8px', padding:'10px 14px' }}>
-          <p style={{ fontSize:'13px', color:'#0C447C' }}>
-            <strong>Indicative service score: ~{meritIndicator}/50 points</strong> (50% of total merit score).
-            Higher years of service = higher rank in merit list.
+          <p style={{ fontSize:'13px', color:'#0C447C', margin:0 }}>
+            <strong>Indicative service score: ~{meritIndicator}/50 points</strong> (50% of total merit score). Higher years = higher rank.
           </p>
         </div>
       </div>
@@ -124,19 +157,17 @@ export default function ApplyTransfer() {
         </div>
       ) : (
         <form onSubmit={handleSubmit}>
-          {/* Cycle selection */}
           <div style={{ background:'#fff', borderRadius:'12px', border:'1px solid #e8e6df', padding:'18px 20px', marginBottom:'16px' }}>
             <label style={{ display:'block', fontSize:'13px', fontWeight:'500', color:'#5F5E5A', marginBottom:'6px' }}>Transfer Cycle *</label>
             <select value={selectedCycle} onChange={e => setSelectedCycle(e.target.value)} required
-              style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #D3D1C7', borderRadius:'8px', fontSize:'14px', background:'#fff', outline:'none' }}>
+              style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #D3D1C7', borderRadius:'8px', fontSize:'14px', background:'#fff', outline:'none', color:'#2c2c2a' }}>
               <option value="">— Select cycle —</option>
               {cycles.map(c => (
-                <option key={c._id} value={c._id}>{c.name} ({c.financialYear}) — Closes {format(new Date(c.applicationEndDate), 'dd MMM yyyy')}</option>
+                <option key={c._id} value={c._id}>{c.name} ({c.financialYear}) — Closes {format(new Date(c.applicationEndDate),'dd MMM yyyy')}</option>
               ))}
             </select>
           </div>
 
-          {/* Preferences */}
           <div style={{ background:'#fff', borderRadius:'12px', border:'1px solid #e8e6df', padding:'18px 20px', marginBottom:'16px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'16px' }}>
               <h3 style={{ fontSize:'14px', fontWeight:'600', color:'#2c2c2a', margin:0 }}>Preferred Postings (up to 3)</h3>
@@ -148,10 +179,14 @@ export default function ApplyTransfer() {
               )}
             </div>
             {preferences.map((pref, i) => (
-              <PrioritySlot key={i} num={i + 1} pref={pref}
-                onChange={updated => setPreferences(p => p.map((x, j) => j === i ? updated : x))}
-                onRemove={() => setPreferences(p => p.filter((_, j) => j !== i))}
-                canRemove={preferences.length > 1} />
+              <PrioritySlot
+                key={i}
+                num={i + 1}
+                pref={pref}
+                onUpdate={(field, value) => updatePrefField(i, field, value)}
+                onRemove={() => removePref(i)}
+                canRemove={preferences.length > 1}
+              />
             ))}
           </div>
 
